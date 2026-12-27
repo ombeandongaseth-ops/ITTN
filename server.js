@@ -3,7 +3,8 @@ import crypto from 'node:crypto';
 import {promisify} from 'node:util';
 import pg from 'pg';
 import text2wav from 'text2wav';
-const {DATABASE_URL,JWT_SECRET,PORT=3000,CLAUDE_MODEL='claude-haiku-5-5',NODE_ENV}=process.env;
+import {MsEdgeTTS,OUTPUT_FORMAT} from 'msedge-tts';
+const {DATABASE_URL,JWT_SECRET,PORT=3000,CLAUDE_MODEL='claude-haiku-5-5',NODE_ENV,GEMINI_API_KEY,GEMINI_MODEL='gemini-3.8-flash'}=process.env;
 // Tolère les erreurs de copier-coller (espaces, guillemets, préfixe « psql ») et fixe le mode SSL
 const url=DATABASE_URL?.trim().replace(/^psql\s+/,'').replace(/^['"]+|['"]+$/g,'').replace(/sslmode=(prefer|require|verify-ca)\b/,'sslmode=verify-full');
 if(NODE_ENV==='production'&&(!url||!JWT_SECRET))throw new Error('DATABASE_URL et JWT_SECRET sont obligatoires');
@@ -44,7 +45,14 @@ throw Object.assign(Error(a.status===401?'Clé refusée. Vérifie qu’elle comm
 const withKey=f=>wrap(async(q,r)=>{const key=String(q.headers['x-claude-key']||'').trim();if(!/^sk-ant-[\w-]+$/.test(key))return r.status(400).json({error:'Colle d’abord ta clé API Claude (elle commence par sk-ant-) dans l’onglet Compte.'});
 try{await f(q,r,key)}catch(e){if(!e.client)throw e;r.status(400).json({error:e.message})}});
 app.post('/api/check-key',limit('claude',40),withKey(async(q,r,key)=>{await claude(key,'ok',1);r.json({ok:true})}));
-app.post('/api/story',limit('claude',40),withKey(async(q,r,key)=>{const j=await claude(key,String(q.body.prompt||'').slice(0,1500),1500);r.json({text:j.content.map(c=>c.text||'').join('').trim()})}));
+// IA de l'application : Gemini (clé gratuite posée sur le serveur, les visiteurs n'ont rien à faire)
+app.post('/api/story',limit('story',20),wrap(async(q,r)=>{const prompt=String(q.body.prompt||'').slice(0,1500),key=String(q.headers['x-claude-key']||'').trim();
+try{if(/^sk-ant-[\w-]+$/.test(key)){const j=await claude(key,prompt,1500);return r.json({text:j.content.map(c=>c.text||'').join('').trim()})}}catch(e){if(!e.client)throw e;return r.status(400).json({error:e.message})}
+if(!GEMINI_API_KEY)return r.status(503).json({error:'L’IA n’est pas encore activée (GEMINI_API_KEY absente sur Render).'});
+const a=await fetch(`https://generativelanguage.googleapis.com/v1beta/models/${GEMINI_MODEL}:generateContent`,{method:'POST',headers:{'content-type':'application/json','x-goog-api-key':GEMINI_API_KEY},body:JSON.stringify({contents:[{parts:[{text:prompt}]}]})});
+const j=await a.json().catch(()=>({})),text=j.candidates?.[0]?.content?.parts?.map(p=>p.text||'').join('').trim();
+if(!a.ok||!text){console.error('Gemini',a.status,j.error?.message);return r.status(503).json({error:a.status===429?'Limite gratuite de l’IA atteinte, réessaie plus tard.':'L’IA n’a pas répondu ('+a.status+').'})}
+r.json({text})}));
 
 // Voix légères (eSpeak) : fabriquées ici, rien à télécharger pour l'utilisateur
 const VOICES={homme:['fr+m3',45],femme:['fr+f3',62],grave:['fr+m7',28],enfant:['fr+f4',82]};
@@ -53,4 +61,13 @@ app.post('/api/tts',limit('tts',300),wrap(async(q,r)=>{const text=String(q.body.
 if(!text)return r.status(400).json({error:'Phrase vide'});
 const job=queue.then(()=>text2wav(' '+text,{voice,pitch,speed:155}));queue=job.catch(()=>{});
 r.type('audio/wav').send(Buffer.from(await job))}));
+// Voix naturelles (lecture à voix haute de Microsoft Edge : gratuit, non officiel)
+const NATURAL=['fr-FR-HenriNeural','fr-FR-DeniseNeural','fr-FR-EloiseNeural','fr-FR-RemyMultilingualNeural','fr-FR-VivienneMultilingualNeural'];
+const esc=t=>t.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]));
+async function edge(voice,text){const t=new MsEdgeTTS({connectionTimeoutMs:8000,synthesisTimeoutMs:20000});
+try{await t.setMetadata(voice,OUTPUT_FORMAT.AUDIO_24KHZ_48KBITRATE_MONO_MP3);const {audioStream}=t.toStream(esc(text)),parts=[];for await(const c of audioStream)parts.push(c);
+const b=Buffer.concat(parts);if(!b.length)throw Error('audio vide');return b}finally{try{t.close()}catch{}}}
+app.post('/api/voice',limit('tts',300),wrap(async(q,r)=>{const text=String(q.body.text||'').trim().slice(0,300),voice=NATURAL.includes(q.body.voice)?q.body.voice:NATURAL[0];
+if(!text)return r.status(400).json({error:'Phrase vide'});
+try{r.type('audio/mpeg').send(await edge(voice,text))}catch(e){console.error('Voix naturelle :',e?.message||e);r.status(502).json({error:'La voix naturelle ne répond pas'})}}));
 app.listen(PORT,()=>console.log('Port '+PORT));

@@ -1,16 +1,16 @@
-<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dans cette ville — studio IA</title><link rel="stylesheet" href="style.css?v=3"></head><body>
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dans cette ville — studio IA</title><link rel="stylesheet" href="style.css?v=5"></head><body>
 <header><h1>Dans cette ville</h1><p>Écris, donne des voix, la ville prend vie.</p></header>
 <main><section id="stage"><canvas id="c" width="540" height="960"></canvas><div class="row"><button id="play" class="go">▶ Voir la vidéo</button><button id="rec">⬇ Exporter</button></div></section>
 <div><nav><button data-t="story" class="on">Histoire</button><button data-t="perso">Personnages</button><button data-t="account">Compte et Claude</button></nav>
 <section id="story">
-<h2>1. L’histoire</h2><input id="idea" placeholder="Ton idée : personne ne dort la nuit…"><div class="row"><button id="ai">✨ Écrire avec Claude</button><button id="copy">Copier la consigne (gratuit)</button></div>
-<textarea id="text" rows="6">Héros : Dans cette ville, tout le monde prend le taxi. Sauf moi !
-Tantine : Moi, je prends un taxi devant ma maison. Trop bien !
-Élève : Hein ? Tu vas à l'école à pied ?
-Chauffeur : Monte vite, sinon tu vas être en retard !
-Héros : Non... je cours. Huss, huss, huss !</textarea>
+<h2>1. L’histoire</h2><input id="idea" placeholder="Ton idée : personne ne dort la nuit…"><div class="row"><button id="ai">✨ Écrire avec l’IA</button><button id="copy">Copier la consigne (gratuit)</button></div>
+<textarea id="text" rows="6">Héros : Dans cette ville, tout le monde fait la fête. Sauf moi !
+Tantine : Viens au salon, on a préparé un gâteau !
+Héros : Impossible, je travaille au restaurant.
+Élève : Hein ? Un soir de fête ?
+Héros : Oui ! J'ai déjà emballé 90 / 200 burgers. HUSS !</textarea>
 <button id="cut">Découper en scènes</button>
-<h2>2. Les voix</h2><button id="gen" class="go">🔊 Générer les voix</button><p class="hint">Les voix « Légère » sont immédiates. Les voix « Naturelle » se téléchargent la première fois (environ 60 Mo chacune).</p>
+<h2>2. Les voix</h2><select id="narr"><option value="">Chaque personnage parle avec sa voix</option></select><button id="gen" class="go">🔊 Générer les voix</button><p class="hint">Voix naturelles en français. « Robot » sert de secours.</p>
 <h2>3. Les scènes</h2><ol id="scenes"></ol></section>
 <section id="perso" hidden><select id="who"></select><div id="opts"></div></section>
 <section id="account" hidden>
@@ -18,6 +18,6 @@ Héros : Non... je cours. Huss, huss, huss !</textarea>
 <div id="out"><input id="name" placeholder="Pseudo (sans espace ni accent)" autocomplete="username" autocapitalize="none"><input id="pass" type="password" placeholder="Mot de passe (8 caractères minimum)" autocomplete="current-password"><label class="check"><input id="see" type="checkbox"> Voir le mot de passe</label><div class="row"><button id="login" class="go">Se connecter</button><button id="register">Créer un compte</button></div></div>
 <div id="in" hidden><p>Connecté : <b id="user"></b></p><button id="save" class="go">Sauvegarder mon projet</button><button id="logout">Se déconnecter</button></div>
 <p id="accMsg" class="hint" role="status"></p>
-<h2>Relier Claude</h2><p class="hint">Il faut une clé API, créée sur <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>. Elle est payante à l’usage et séparée de l’abonnement claude.ai. Sans clé : « Copier la consigne », colle-la sur <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a>, puis colle la réponse dans l’histoire.</p><input id="key" type="password" placeholder="sk-ant-…" autocomplete="off"><button id="test">Tester ma clé</button><p id="keyMsg" class="hint" role="status"></p></section></div></main>
+<details><summary>Relier Claude (facultatif, payant)</summary><p class="hint">Il faut une clé API, créée sur <a href="https://console.anthropic.com" target="_blank" rel="noopener">console.anthropic.com</a>. Elle est payante à l’usage et séparée de l’abonnement claude.ai. Sans clé, l’IA de l’application suffit. Autre option : « Copier la consigne », colle-la sur <a href="https://claude.ai" target="_blank" rel="noopener">claude.ai</a>, puis colle la réponse dans l’histoire.</p><input id="key" type="password" placeholder="sk-ant-…" autocomplete="off"><button id="test">Tester ma clé</button><p id="keyMsg" class="hint" role="status"></p></details></section></div></main>
 <p id="msg" role="status" hidden></p>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="app.js?v=3"></script></body></html>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="app.js?v=5"></script></body></html>
