@@ -1,0 +1,12 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Dans cette ville — studio IA</title><link rel="stylesheet" href="style.css"></head><body>
+<header><h1>Dans cette ville</h1><p>Raconte. L’IA écrit, la ville prend vie.</p></header>
+<main><section id="stage"><canvas id="c" width="540" height="960"></canvas><div class="row"><button id="play" class="go">Voir la vidéo</button><button id="rec">Exporter la vidéo</button></div><p id="msg" role="status"></p></section>
+<div><nav><button data-t="story" class="on">Histoire</button><button data-t="perso">Personnages</button><button data-t="account">Compte</button></nav>
+<section id="story"><input id="idea" placeholder="Ton idée : personne ne dort la nuit…"><button id="ai" class="go">Écrire avec Claude</button><textarea id="text" rows="5">Dans cette ville, tout le monde prend le taxi. Sauf moi.
+La tantine prend un taxi devant sa maison.
+Les élèves arrivent en taxi à l’école.
+Moi, je cours sur la plage. Huss, huss, huss !</textarea><button id="cut">Découper en scènes</button><ol id="scenes"></ol></section>
+<section id="perso" hidden><select id="who"><option value="0">Héros</option><option value="1">Habitants</option></select><div id="opts"></div></section>
+<section id="account" hidden><input id="name" placeholder="Pseudo" autocomplete="username"><input id="pass" type="password" placeholder="Mot de passe (8 minimum)"><div class="row"><button id="login" class="go">Se connecter</button><button id="register">Créer un compte</button></div><button id="save">Sauvegarder mon projet</button>
+<h2>Relier Claude</h2><p>Colle ta clé API (console.anthropic.com). Elle reste dans ce navigateur et passe par le serveur seulement pour appeler Claude.</p><input id="key" type="password" placeholder="sk-ant-…"></section></div></main>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script><script src="app.js"></script></body></html>
