@@ -14,6 +14,8 @@ const get=async n=>db?(await db.query('select * from users where name=$1',[n])).
 const sign=s=>crypto.createHmac('sha256',secret).update(s).digest('base64url');
 const token=n=>{const p=Buffer.from(JSON.stringify([n,Date.now()+6048e5])).toString('base64url');return p+'.'+sign(p)};
 const app=express();app.use(express.json({limit:'100kb'}));app.use(express.static('public'));
+// Fichiers déposés à la racine du dépôt (sans dossier public) : seuls ces trois-là sont servis
+for(const [route,file] of [['/','index.html'],['/index.html','index.html'],['/app.js','app.js'],['/style.css','style.css']])app.get(route,(q,r,next)=>r.sendFile(file,{root:import.meta.dirname},e=>e&&next()));
 const wrap=f=>(q,r)=>f(q,r).catch(e=>{console.error(e);r.status(500).json({error:'Erreur du serveur'})});
 const hits=new Map();setInterval(()=>hits.clear(),6e5).unref();
 app.post('/api/:mode(login|register)',wrap(async(q,r)=>{const n=String(q.body.name||'').trim().toLowerCase(),p=String(q.body.pass||'');
