@@ -1,14 +1,30 @@
 const $=i=>document.getElementById(i),say=t=>$('msg').textContent=t,el=(t,p,props={})=>p.appendChild(Object.assign(document.createElement(t),props));
 let looks=[{peau:'#8d5524',yeux:'#3b1f0e',haut:'#e63946',bas:'#1d3557',coiffure:'court',cheveux:'#111111',tenue:'tee-shirt'},{peau:'#6f4025',yeux:'#14532d',haut:'#2a9d8f',bas:'#333333',coiffure:'afro',cheveux:'#111111',tenue:'pagne'}],scenes=[];
+const VOIX={'Femme 1':'fr_FR-siwis-medium','Femme 2':'fr_FR-upmc-medium','Homme 1':'fr_FR-tom-medium','Homme 2':'fr_FR-gilles-low'},TONS={'très grave':.82,'grave':.91,'normal':1,'aigu':1.12,'enfant':1.28};
+let cast=[{nom:'Héros',voix:'Homme 1',ton:'normal'},{nom:'Tantine',voix:'Femme 1',ton:'normal'},{nom:'Élève',voix:'Femme 2',ton:'enfant'},{nom:'Chauffeur',voix:'Homme 2',ton:'grave'}];
 const PLACES=['rue','maison','immeuble','école','marché','église','hôpital','gare','boutiques','plage'],EVENTS=['rien','taxi','pluie','fête','nuit'],ACTS=['marche','court','danse','debout'];
 const CH={coiffure:['court','afro','tresses','chignon','casquette','chauve'],tenue:['tee-shirt','costume','pagne','robe']};
-function opts(){const o=$('opts'),L=looks[$('who').value];o.textContent='';for(const k in L){const l=el('label',o,{textContent:k}),i=el(CH[k]?'select':'input',l);if(CH[k])CH[k].forEach(v=>el('option',i,{textContent:v}));else i.type='color';i.value=L[k];i.oninput=()=>{L[k]=i.value;show(cur)}}}
+function complete(){looks=[0,1,2,3].map(k=>looks[k]||{...vary(looks[1],k-1),...(k==3?{tenue:'tee-shirt'}:{})})}
+function opts(){complete();const w=$('who'),n=+w.value||0,o=$('opts'),L=looks[n],C=cast[n];w.textContent='';cast.forEach((c,k)=>el('option',w,{value:k,textContent:c.nom}));w.value=n;o.textContent='';
+const field=(k,v,list,done,type)=>{const l=el('label',o,{textContent:k}),i=el(list?'select':'input',l);if(list)list.forEach(x=>el('option',i,{textContent:x}));else i.type=type;i.value=v;i[type=='text'?'onchange':'oninput']=()=>done(i.value)};
+field('nom',C.nom,null,v=>{C.nom=v.trim()||C.nom;opts();list()},'text');field('voix',C.voix,Object.keys(VOIX),v=>C.voix=v);field('ton',C.ton,Object.keys(TONS),v=>C.ton=v);
+for(const k in L)field(k,L[k],CH[k],v=>{L[k]=v;show(cur)},CH[k]?null:'color')}
 $('who').onchange=opts;
-const guess=t=>{const s=t.toLowerCase();return{texte:t,lieu:PLACES.find(p=>s.includes(p))||(/élève|examen/.test(s)?'école':'rue'),event:EVENTS.find(e=>s.includes(e))||'rien',acte:/cour[st]|huss/.test(s)?'court':/dans(e|er|ent)\b/.test(s)?'danse':'marche'}};
-function list(){const o=$('scenes');o.textContent='';scenes.forEach((s,n)=>{const li=el('li',o);el('input',li,{value:s.texte,oninput:e=>{s.texte=e.target.value;show(n)}});
+const guess=line=>{const m=line.match(/^\s*([^:]{1,20}?)\s*:\s*(.+)$/),k=m?cast.findIndex(c=>c.nom.toLowerCase()==m[1].toLowerCase()):-1,t=k<0?line:m[2],s=t.toLowerCase();return{qui:Math.max(k,0),texte:t,lieu:PLACES.find(p=>s.includes(p))||(/élève|examen/.test(s)?'école':'rue'),event:EVENTS.find(e=>s.includes(e))||'rien',acte:/cour[st]|huss/.test(s)?'court':/dans(e|er|ent)\b/.test(s)?'danse':'marche'}};
+function list(){const o=$('scenes');o.textContent='';scenes.forEach((s,n)=>{const li=el('li',o);const who=el('select',li);cast.forEach((c,k)=>el('option',who,{value:k,textContent:c.nom+' dit :'}));who.value=s.qui||0;who.onchange=()=>{s.qui=+who.value;show(n)};
+el('input',li,{value:s.texte,oninput:e=>{s.texte=e.target.value;show(n)}});
 for(const [k,v] of [['lieu',PLACES],['event',EVENTS],['acte',ACTS]]){const q=el('select',li);v.forEach(x=>el('option',q,{textContent:x}));q.value=s[k];q.onchange=()=>{s[k]=q.value;show(n)}}
 const b=el('button',li,{textContent:s.voix?'Refaire ma voix':'Enregistrer ma voix'});b.onclick=()=>mic(s,b)})}
 $('cut').onclick=()=>{scenes=$('text').value.split(/\n+/).filter(x=>x.trim()).slice(0,12).map(guess);list();show(0)};
+let tts;
+function loadTts(){if(!tts){const m=el('script',document.head,{type:'importmap'});m.textContent=JSON.stringify({imports:{'onnxruntime-web':'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.min.js'}});
+tts=import('https://cdn.jsdelivr.net/npm/@diffusionstudio/vits-web@1.0.3/dist/vits-web.js')}return tts}
+const key=s=>VOIX[cast[s.qui||0].voix]+'|'+s.texte,sound=s=>s.voix||(s.gen?.key==key(s)?s.gen.buf:null),rate=s=>TONS[cast[s.qui||0].ton];
+const gen=el('button',$('scenes').parentNode,{textContent:'Générer les voix gratuites',className:'go'});
+gen.onclick=async()=>{const todo=scenes.filter(s=>!sound(s));if(!todo.length)return say('Toutes les scènes ont déjà une voix.');audio();gen.disabled=true;
+try{const lib=await loadTts();for(const [n,s] of todo.entries()){const k=key(s);say(`Voix ${n+1}/${todo.length}… (la première fois, chaque voix se télécharge)`);
+const wav=await lib.predict({text:s.texte,voiceId:k.split('|')[0]});s.gen={key:k,buf:await ac.decodeAudioData(await wav.arrayBuffer())}}say('Voix prêtes. Clique sur « Voir la vidéo ».')}
+catch(e){console.error(e);say('Impossible de générer les voix. Vérifie la connexion, ou enregistre ta voix.')}gen.disabled=false};
 let ac,dest,live;
 const audio=()=>{if(!ac){ac=new AudioContext();dest=ac.createMediaStreamDestination()}ac.resume()};
 async function mic(s,b){if(live){live.stop();return}try{audio();const st=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];live=new MediaRecorder(st);live.ondataavailable=e=>parts.push(e.data);
@@ -68,16 +84,16 @@ else [-4,0,4].forEach((x,k)=>house(x,3,[2.8,3.4,3][k],['#e07a5f','#f2e9e4','#81b
 function show(n){const s=scenes[cur=n];if(!s)return;sc?.traverse(o=>o.geometry?.dispose());sc=new THREE.Scene();car=rain=null;const night=s.event=='nuit'||s.event=='fête';
 sc.background=new THREE.Color(night?'#1e1b4b':s.event=='pluie'?'#64748b':'#8ecdf7');sc.add(new THREE.HemisphereLight(0xffffff,0x443355,night?.4:.65));const d=new THREE.DirectionalLight(0xfff1dd,night?.4:.75);d.position.set(3,8,6);d.castShadow=true;d.shadow.mapSize.set(1024,1024);d.shadow.bias=-.001;Object.assign(d.shadow.camera,{left:-8,right:8,top:8,bottom:-8});sc.add(d);
 box(sc,40,.2,40,s.lieu=='plage'?'#f1d18a':'#a8957a',0,-.1,0);place(s.lieu);decor(s.lieu,night);
-people=[person(looks[0],0,1.4),...[-1.55,1.55,-.9].map((x,k)=>person(vary(looks[1],k),x,[-.2,-.5,-1.7][k]))];
+complete();const q=s.qui||0;people=[q,...[0,1,2,3].filter(k=>k!=q)].map((k,i)=>person(looks[k],[0,-1.55,1.55,-.9][i],[1.4,-.2,-.5,-1.7][i]));
 if(s.event=='taxi'){car=new THREE.Group();box(car,2.6,.7,1.3,'#ffd000',0,.65,0);box(car,1.4,.6,1.2,'#264653',0,1.3,0);[-.8,.8].forEach(x=>cyl(car,.33,.33,1.45,'#111',x,.33,0).rotation.x=Math.PI/2);car.position.z=-2.2;sc.add(car)}
 if(s.event=='pluie')rain=Array.from({length:150},()=>box(sc,.02,.4,.02,'#dbeafe',Math.random()*10-5,Math.random()*7,Math.random()*8-4))}
-function start(n){show(n);t0=performance.now();if(src){src.stop();src=null}const v=scenes[n].voix;if(v){src=ac.createBufferSource();src.buffer=v;src.connect(dest);src.connect(ac.destination);src.start()}playing=true}
+function start(n){show(n);t0=performance.now();if(src){src.stop();src=null}const v=sound(scenes[n]);if(v){src=ac.createBufferSource();src.buffer=v;src.playbackRate.value=rate(scenes[n]);src.connect(dest);src.connect(ac.destination);src.start()}playing=true}
 function loop(t){requestAnimationFrame(loop);const s=scenes[cur];if(!s)return;const dt=(t-t0)/1000,T=t/1000;
-if(playing&&dt>(s.voix?s.voix.duration+.4:3.5)){if(cur<scenes.length-1)return start(cur+1);playing=false;if(video?.state=='recording')video.stop()}
+if(playing&&dt>(sound(s)?sound(s).duration/rate(s)+.4:3.5)){if(cur<scenes.length-1)return start(cur+1);playing=false;if(video?.state=='recording')video.stop()}
 people.forEach((p,i)=>{const a=i&&s.acte!='danse'?'debout':s.acte,w=a=='marche'||a=='court'?Math.sin(T*(a=='court'?14:8))*.8:0;p.limbs.forEach((l,k)=>{l.rotation.x=k==0||k==3?w:-w;l.rotation.z=a=='danse'&&k>1?(k==2?-1:1)*(2.5+Math.sin(T*7)*.4):0});p.position.y=a=='danse'?Math.abs(Math.sin(T*7))*.3:0;p.mouth.scale.y=!i&&playing?1+Math.abs(Math.sin(T*15))*3:1});
 if(car)car.position.x=(T*3)%14-7;rain?.forEach(r=>r.position.y=(r.position.y+6.8)%7);
 cam.position.set(Math.sin(dt*.3)*1.1,3,8.8-Math.min(dt,6)*.25);cam.lookAt(0,1.75,-.8);R.render(sc,cam);out.drawImage(R.domElement,0,0);
-out.font='900 40px system-ui';out.textAlign='center';out.lineWidth=10;out.lineJoin='round';out.strokeStyle='#000';out.fillStyle='#ffe814';const lines=[''];s.texte.split(' ').forEach(w=>{const n=(lines.at(-1)+' '+w).trim();out.measureText(n).width>480&&lines.at(-1)?lines.push(w):lines[lines.length-1]=n});lines.forEach((l,k)=>{out.strokeText(l,270,750+k*50);out.fillText(l,270,750+k*50)})}
+out.font='900 40px system-ui';out.textAlign='center';out.lineWidth=10;out.lineJoin='round';out.strokeStyle='#000';out.fillStyle='#ffe814';out.font='800 26px system-ui';const nom=cast[s.qui||0].nom;out.strokeText(nom,270,700);out.fillStyle='#fff';out.fillText(nom,270,700);out.font='900 40px system-ui';out.fillStyle='#ffe814';const lines=[''];s.texte.split(' ').forEach(w=>{const n=(lines.at(-1)+' '+w).trim();out.measureText(n).width>480&&lines.at(-1)?lines.push(w):lines[lines.length-1]=n});lines.forEach((l,k)=>{out.strokeText(l,270,750+k*50);out.fillText(l,270,750+k*50)})}
 const stop=()=>{if(video?.state=='recording'){video.onstop=null;video.stop()}};
 $('play').onclick=()=>{audio();stop();if(scenes.length)start(0)};
 $('rec').onclick=()=>{if(!window.MediaRecorder||!scenes.length)return say('Export impossible sur ce navigateur.');audio();stop();const type=MediaRecorder.isTypeSupported('video/mp4')?'mp4':'webm',st=$('c').captureStream(30),parts=[];st.addTrack(dest.stream.getAudioTracks()[0].clone());
@@ -85,9 +101,9 @@ video=new MediaRecorder(st,{mimeType:'video/'+type});video.ondataavailable=e=>pa
 let token=localStorage.token;$('key').value=localStorage.claudeKey||'';$('key').onchange=e=>localStorage.claudeKey=e.target.value.trim();
 async function api(path,method,body){const r=await fetch('/api/'+path,{method,headers:{'content-type':'application/json',authorization:'Bearer '+token,'x-claude-key':$('key').value.trim()},body:body&&JSON.stringify(body)}),j=await r.json();if(!r.ok)throw Error(j.error);return j}
 const safe=f=>async()=>{try{await f()}catch(e){say(e.message)}};
-async function load(){const d=await api('data','GET');if(d.looks)looks=d.looks;if(d.scenes?.length){scenes=d.scenes;$('text').value=d.scenes.map(s=>s.texte).join('\n');list();show(0)}opts()}
+async function load(){const d=await api('data','GET');if(d.looks)looks=d.looks;if(d.cast)cast=d.cast;if(d.scenes?.length){scenes=d.scenes;$('text').value=d.scenes.map(s=>s.texte).join('\n');list();show(0)}opts()}
 for(const m of ['login','register'])$(m).onclick=safe(async()=>{const j=await api(m,'POST',{name:$('name').value,pass:$('pass').value});token=localStorage.token=j.token;if(m=='login')await load();say('Bienvenue '+j.name)});
-$('save').onclick=safe(async()=>{await api('data','PUT',{looks,scenes:scenes.map(({voix,...s})=>s)});say('Projet sauvegardé.')});
+$('save').onclick=safe(async()=>{await api('data','PUT',{looks,cast,scenes:scenes.map(({voix,gen,...s})=>s)});say('Projet sauvegardé.')});
 $('ai').onclick=safe(async()=>{say('Claude écrit…');$('text').value=(await api('story','POST',{idea:$('idea').value})).text;$('cut').click();say('Histoire prête.')});
 document.querySelectorAll('nav button').forEach(b=>b.onclick=()=>['story','perso','account'].forEach(id=>{$(id).hidden=id!=b.dataset.t;document.querySelector(`[data-t=${id}]`).classList.toggle('on',id==b.dataset.t)}));
 opts();$('cut').click();requestAnimationFrame(loop);if(token)load().catch(()=>{});
