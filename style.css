@@ -5,3 +5,6 @@ section,nav{background:#ffffff0f;border:1px solid #ffffff24;border-radius:20px;p
 canvas{width:100%;border-radius:16px;box-shadow:0 0 40px #8b5cf655;background:#000}.row{display:flex;gap:8px}
 button,input,textarea,select{width:100%;font:inherit;color:inherit;background:#171233;border:1px solid #ffffff30;border-radius:12px;padding:11px;margin:5px 0}button{cursor:pointer;font-weight:600}.go,nav .on{background:linear-gradient(90deg,#7c3aed,#db2777);border:0}:focus-visible{outline:2px solid #22d3ee}
 li{margin:10px 0;padding:10px;border-radius:14px;background:#ffffff0c}label{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:6px 0}label select,label input{width:55%}input[type=color]{height:44px;padding:4px}
+h2{font-size:18px;margin:16px 0 6px}a{color:#67e8f9}.hint{font-size:14px;color:#c4bfe0;margin:6px 0}button:disabled{opacity:.6;cursor:wait}
+#msg{position:fixed;left:50%;bottom:16px;transform:translateX(-50%);width:min(92vw,520px);margin:0;padding:14px 16px;border-radius:14px;background:#111827;border:1px solid #22d3ee;box-shadow:0 8px 30px #000a;text-align:center;z-index:9}
+.check{justify-content:flex-start}label.check input{width:auto}ol{padding-left:22px}
