@@ -2,11 +2,14 @@ import express from 'express';
 import crypto from 'node:crypto';
 import {promisify} from 'node:util';
 import pg from 'pg';
-const {DATABASE_URL:url,JWT_SECRET,PORT=3000,CLAUDE_MODEL='claude-haiku-5-5',NODE_ENV}=process.env;
+const {DATABASE_URL,JWT_SECRET,PORT=3000,CLAUDE_MODEL='claude-haiku-5-5',NODE_ENV}=process.env;
+// Tolère les erreurs de copier-coller (espaces, guillemets, préfixe « psql ») et fixe le mode SSL
+const url=DATABASE_URL?.trim().replace(/^psql\s+/,'').replace(/^['"]+|['"]+$/g,'').replace(/sslmode=(prefer|require|verify-ca)\b/,'sslmode=verify-full');
 if(NODE_ENV==='production'&&(!url||!JWT_SECRET))throw new Error('DATABASE_URL et JWT_SECRET sont obligatoires');
 const secret=JWT_SECRET||crypto.randomBytes(32).toString('hex'),scrypt=promisify(crypto.scrypt);
 const db=url?new pg.Pool({connectionString:url,ssl:url.includes('localhost')?false:{rejectUnauthorized:true}}):null,mem=new Map();
-if(db)await db.query('create table if not exists users(name text primary key,pass text not null,data jsonb not null default \'{}\')');
+if(db)try{await db.query('create table if not exists users(name text primary key,pass text not null,data jsonb not null default \'{}\')')}
+catch(e){if(e.code!=='28P01')throw e;console.error('Neon refuse le mot de passe : recopie la chaîne de connexion dans DATABASE_URL (Render > Environment).');process.exit(1)}
 const get=async n=>db?(await db.query('select * from users where name=$1',[n])).rows[0]:mem.get(n);
 const sign=s=>crypto.createHmac('sha256',secret).update(s).digest('base64url');
 const token=n=>{const p=Buffer.from(JSON.stringify([n,Date.now()+6048e5])).toString('base64url');return p+'.'+sign(p)};
