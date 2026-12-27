@@ -1,5 +1,6 @@
 const $=i=>document.getElementById(i),say=t=>{const m=$('msg');m.textContent=t;m.hidden=!t;clearTimeout(say.t);say.t=setTimeout(()=>m.hidden=true,8000)},el=(t,p,props={})=>p.appendChild(Object.assign(document.createElement(t),props));
-let looks=[{peau:'#8d5524',yeux:'#3b1f0e',haut:'#e63946',bas:'#1d3557',coiffure:'court',cheveux:'#111111',tenue:'tee-shirt'},{peau:'#6f4025',yeux:'#14532d',haut:'#2a9d8f',bas:'#333333',coiffure:'afro',cheveux:'#111111',tenue:'pagne'}],scenes=[];
+const TEINTS={'clair':'#f1c9a5','beige':'#e0ac69','métis':'#c68642','brun':'#8d5524','foncé':'#5c3a21'};
+let looks=[{peau:'#8d5524',yeux:'#3b1f0e',haut:'#e63946',bas:'#1d3557',coiffure:'court',cheveux:'#111111',tenue:'tee-shirt'},{peau:'#f1c9a5',yeux:'#14532d',haut:'#2a9d8f',bas:'#333333',coiffure:'afro',cheveux:'#111111',tenue:'pagne'}],scenes=[];
 const VOIX={'Légère · homme':'srv:homme','Légère · femme':'srv:femme','Légère · grave':'srv:grave','Légère · enfant':'srv:enfant','Naturelle · femme 1':'fr_FR-siwis-medium','Naturelle · femme 2':'fr_FR-upmc-medium','Naturelle · homme 1':'fr_FR-tom-medium','Naturelle · homme 2':'fr_FR-gilles-low'},
 EXPR=['auto','neutre','joyeux','triste','surpris','fâché'],TONS={'très grave':.82,'grave':.91,'normal':1,'aigu':1.12,'enfant':1.28};
 let cast=[{nom:'Héros',voix:'Légère · homme',ton:'normal'},{nom:'Tantine',voix:'Légère · femme',ton:'normal'},{nom:'Élève',voix:'Légère · enfant',ton:'normal'},{nom:'Chauffeur',voix:'Légère · grave',ton:'normal'}];
@@ -7,17 +8,18 @@ const fix=()=>cast.forEach((c,k)=>{if(!VOIX[c.voix])c.voix=Object.keys(VOIX)[k%4
 const mood=t=>/fâch|colère|énerv|vite|arrête|sinon/i.test(t)?'fâché':/triste|pleur|hélas|seul|non\.\.\.|dommage/i.test(t)?'triste':/\?|quoi|hein|incroyable|oh\b/i.test(t)?'surpris':/!|bien|content|joie|super|haha|rire/i.test(t)?'joyeux':'neutre';
 const PLACES=['rue','maison','immeuble','école','marché','église','hôpital','gare','boutiques','plage'],EVENTS=['rien','taxi','pluie','fête','nuit'],ACTS=['marche','court','danse','debout'];
 const CH={coiffure:['court','afro','tresses','chignon','casquette','chauve'],tenue:['tee-shirt','costume','pagne','robe']};
-function complete(){looks=[0,1,2,3].map(k=>looks[k]||{...vary(looks[1],k-1),...(k==3?{tenue:'tee-shirt'}:{})})}
+function complete(){looks=[0,1,2,3].map(k=>looks[k]||{...vary(looks[1],k-1),peau:[,,'#c68642','#5c3a21'][k],...(k==3?{tenue:'tee-shirt'}:{})})}
 function opts(){complete();const w=$('who'),n=+w.value||0,o=$('opts'),L=looks[n],C=cast[n];w.textContent='';cast.forEach((c,k)=>el('option',w,{value:k,textContent:c.nom}));w.value=n;o.textContent='';
 const field=(k,v,list,done,type)=>{const l=el('label',o,{textContent:k}),i=el(list?'select':'input',l);if(list)list.forEach(x=>el('option',i,{textContent:x}));else i.type=type;i.value=v;i[type=='text'?'onchange':'oninput']=()=>done(i.value)};
-field('nom',C.nom,null,v=>{C.nom=v.trim()||C.nom;opts();list()},'text');field('voix',C.voix,Object.keys(VOIX),v=>C.voix=v);field('ton',C.ton,Object.keys(TONS),v=>C.ton=v);
+field('nom',C.nom,null,v=>{C.nom=v.trim()||C.nom;opts();list()},'text');field('voix',C.voix,Object.keys(VOIX),v=>{C.voix=v;revoice(n)});field('ton',C.ton,Object.keys(TONS),v=>{C.ton=v;preview(n)});
+field('teint',Object.keys(TEINTS).find(t=>TEINTS[t]==L.peau)||'personnalisé',[...Object.keys(TEINTS),'personnalisé'],v=>{if(TEINTS[v]){L.peau=TEINTS[v];opts();show(cur)}});
 for(const k in L)field(k,L[k],CH[k],v=>{L[k]=v;show(cur)},CH[k]?null:'color')}
 $('who').onchange=opts;
 const guess=line=>{const m=line.match(/^\s*([^:]{1,20}?)\s*:\s*(.+)$/),k=m?cast.findIndex(c=>c.nom.toLowerCase()==m[1].toLowerCase()):-1,t=k<0?line:m[2],s=t.toLowerCase();return{qui:Math.max(k,0),humeur:'auto',texte:t,lieu:PLACES.find(p=>s.includes(p))||(/élève|examen/.test(s)?'école':'rue'),event:EVENTS.find(e=>s.includes(e))||'rien',acte:/cour[st]|huss/.test(s)?'court':/dans(e|er|ent)\b/.test(s)?'danse':'marche'}};
 function list(){const o=$('scenes');o.textContent='';scenes.forEach((s,n)=>{const li=el('li',o);const who=el('select',li);cast.forEach((c,k)=>el('option',who,{value:k,textContent:c.nom+' dit :'}));who.value=s.qui||0;who.onchange=()=>{s.qui=+who.value;show(n)};
 el('input',li,{value:s.texte,oninput:e=>{s.texte=e.target.value;show(n)}});
 for(const [k,v,t] of [['humeur',EXPR,'Expression'],['lieu',PLACES,'Lieu'],['event',EVENTS,'Événement'],['acte',ACTS,'Action']]){const q=el('select',el('label',li,{textContent:t}));v.forEach(x=>el('option',q,{textContent:x}));q.value=s[k]||'auto';q.onchange=()=>{s[k]=q.value;show(n)}}
-const b=el('button',li,{textContent:s.voix?'Refaire ma voix':'Enregistrer ma voix'});b.onclick=()=>mic(s,b)})}
+const b=el('button',li,{textContent:s.voix?'Refaire ma voix':'Enregistrer ma voix'});b.onclick=()=>mic(s,b);if(s.voix)el('button',li,{textContent:'🗑 Supprimer mon enregistrement',onclick:()=>{delete s.voix;list();say('Enregistrement supprimé. Appuie sur « Générer les voix ».')}})})}
 $('cut').onclick=()=>{scenes=$('text').value.split(/\n+/).filter(x=>x.trim()).slice(0,12).map(guess);list();show(0)};
 let tts;
 function loadTts(){if(!tts){const m=el('script',document.head,{type:'importmap'});m.textContent=JSON.stringify({imports:{'onnxruntime-web':'https://cdn.jsdelivr.net/npm/onnxruntime-web@1.18.0/dist/esm/ort.min.js'}});
@@ -30,18 +32,25 @@ async function natural(s,id,n){const lib=await loadTts();
 await lib.download(id,p=>{if(p.total)say(`Scène ${n} : téléchargement de la voix naturelle ${Math.round(p.loaded*100/p.total)} %`)});
 return (await lib.predict({text:spoken(s.texte),voiceId:id})).arrayBuffer()}
 const has=async id=>(await (await loadTts()).stored().catch(()=>[])).includes(id);
-$('gen').onclick=async()=>{const todo=scenes.filter(s=>!sound(s));if(!todo.length)return say('Toutes les scènes ont déjà une voix.');audio();$('gen').disabled=true;let spare=0,fail=0,why='';
+let sample;
+function preview(n){const i=scenes.findIndex(s=>(s.qui||0)==n&&sound(s));if(i<0)return;audio();playing=false;if(src){src.stop();src=null}sample?.stop();show(i);
+sample=ac.createBufferSource();sample.buffer=sound(scenes[i]);sample.playbackRate.value=rate(scenes[i]);sample.connect(ac.destination);sample.start()}
+async function revoice(n){const mine=scenes.filter(s=>(s.qui||0)==n);mine.forEach(s=>delete s.gen);if(!mine.length)return;
+if(mine.every(s=>s.voix))return say('Ces scènes utilisent ton enregistrement. Supprime-le dans « Histoire » pour entendre la nouvelle voix.');
+await make(mine.filter(s=>!s.voix));preview(n)}
+$('gen').onclick=()=>make(scenes.filter(s=>!sound(s)||(!s.voix&&s.gen.spare)));
+async function make(todo){if(!todo.length)return say('Toutes les scènes ont déjà une voix.');audio();$('gen').disabled=true;let spare=0,fail=0,why='';
 for(const s of todo){const n=scenes.indexOf(s)+1,k=key(s),id=vid(s);say(`Voix de la scène ${n}…`);
-try{let data;if(id.startsWith('srv:'))data=await light(s,id.slice(4));
+try{let data,backup=false;if(id.startsWith('srv:'))data=await light(s,id.slice(4));
 else try{data=await ((await has(id))?(await loadTts()).predict({text:spoken(s.texte),voiceId:id}).then(b=>b.arrayBuffer()):natural(s,id,n))}
-catch(e){console.error(e);why=e.message;spare++;try{await (await loadTts()).remove(id)}catch{}data=await light(s,/femme/.test(cast[s.qui||0].voix)?'femme':'homme')}
-s.gen={key:k,buf:await ac.decodeAudioData(data)}}catch(e){console.error(e);why=e.message;fail++}}
+catch(e){console.error(e);why=e.message;spare++;backup=true;try{await (await loadTts()).remove(id)}catch{}data=await light(s,/femme/.test(cast[s.qui||0].voix)?'femme':'homme')}
+s.gen={key:k,spare:backup,buf:await ac.decodeAudioData(data)}}catch(e){console.error(e);why=e.message;fail++}}
 $('gen').disabled=false;list();
-say(fail?`${fail} voix en échec : ${why}`:spare?`Voix prêtes. ${spare} en voix légère, car la naturelle a échoué : ${why}`:'Voix prêtes. Appuie sur « Voir la vidéo ».')};
+say(fail?`${fail} voix en échec : ${why}`:spare?`Voix prêtes. ${spare} en voix légère, car la naturelle a échoué : ${why}`:'Voix prêtes. Appuie sur « Voir la vidéo ».')}
 let ac,dest,live;
 const audio=()=>{if(!ac){ac=new AudioContext();dest=ac.createMediaStreamDestination()}ac.resume()};
 async function mic(s,b){if(live){live.stop();return}try{audio();const st=await navigator.mediaDevices.getUserMedia({audio:true}),parts=[];live=new MediaRecorder(st);live.ondataavailable=e=>parts.push(e.data);
-live.onstop=async()=>{st.getTracks().forEach(t=>t.stop());live=null;try{s.voix=await ac.decodeAudioData(await new Blob(parts).arrayBuffer());b.textContent='Refaire ma voix'}catch{say('Enregistrement illisible, recommence.')}};live.start();b.textContent='Arrêter l’enregistrement'}catch{say('Micro refusé ou indisponible.')}}
+live.onstop=async()=>{st.getTracks().forEach(t=>t.stop());live=null;try{s.voix=await ac.decodeAudioData(await new Blob(parts).arrayBuffer());list()}catch{say('Enregistrement illisible, recommence.')}};live.start();b.textContent='Arrêter l’enregistrement'}catch{say('Micro refusé ou indisponible.')}}
 const R=new THREE.WebGLRenderer({antialias:true,preserveDrawingBuffer:true});R.setSize(540,960,false);R.shadowMap.enabled=true;R.shadowMap.type=THREE.PCFSoftShadowMap;
 const out=$('c').getContext('2d'),cam=new THREE.PerspectiveCamera(50,9/16,.1,100);let sc,people,car,rain,cur=0,t0=0,playing=false,video,src;
 const mats=new Map(),mat=c=>mats.get(c)||mats.set(c,new THREE.MeshStandardMaterial({color:c,roughness:.6})).get(c);
